@@ -23,10 +23,12 @@ const int GREENLIGHTPIN = 5;
 const int UNKNOWN = 0; // Initial state.
 const int CAR_DETECTED = 1; // Safety loop detects a car
 const int CAR_PASSED = 2; // Safety loop no longer detects a car
+
 const int GATE_OPENING = 3; // Gate is opening
 const int GATE_OPEN = 4; // Gate is fully open
 const int GATE_CLOSING = 5; // Gate is closing
 const int GATE_CLOSED = 6; // Gate is fully closed
+
 const int ERROR = 10; // Some error occurred (optional)
 /* You can add more constants. */
 
@@ -41,32 +43,80 @@ int prevSafetyLoop1Level = HIGH;
 int prevSafetyLoop2Level = HIGH;
 /* You can add more global variables. */
 
-int prevLoopDetector1Level; //only so vsc stfus
-int loopDetector1Level; //only so vsc stfus
-
 //
 // Functions
 //
 
+void trafficLight(bool);
+
 void setup() {
-  // Setup the hardware and initialize global variables.
-  /* ... */
+
+  Serial.begin(9600);
+
+  pinMode(SAFETYLOOP1PIN, INPUT_PULLUP);
+  pinMode(SAFETYLOOP2PIN, INPUT_PULLUP);
+  pinMode(REDLIGHTPIN, OUTPUT);
+  pinMode(GREENLIGHTPIN, OUTPUT);
 }
 void loop() {
+
+  if(gateState == GATE_CLOSED){
+    trafficLight(false); //true == green light, false == red light
+  }else if (gateState == GATE_OPEN){
+    trafficLight(true);
+  }
+
   // Read both safety loops.
   int safetyLoop1Level = digitalRead(SAFETYLOOP1PIN);
 
   // Safety loop handler (in front of the gate)
-  if (safetyLoop1Level != prevSafetyLoop1Level) { // HIGH -> LOW and LOW -> HIGH
+  if (safetyLoop1Level != prevSafetyLoop1Level) { //edge detect
     if (safetyLoop1Level == LOW) {
       safetyLoop1State = CAR_DETECTED; // car stops on the safety loop.
+      Serial.println("Loop1: car detected");
     } else {
       safetyLoop1State = CAR_PASSED; // car drives through and passes the safety loop.
+      Serial.println("Loop1: car passed");
     }
-    prevLoopDetector1Level = loopDetector1Level;
+    //delay(40);
+    prevSafetyLoop1Level = safetyLoop1Level;
     }
 
   int safetyLoop2Level = digitalRead(SAFETYLOOP2PIN);
+
+  if (safetyLoop2Level != prevSafetyLoop2Level){ //edge detect
+    if(safetyLoop2Level == LOW){
+      safetyLoop2State = CAR_DETECTED;
+      Serial.println("Loop2: car detected");
+    }else{
+      safetyLoop2State = CAR_PASSED;
+      Serial.println("Loop2: car passed");
+    }
+  prevSafetyLoop2Level = safetyLoop2Level;
+  }
+
+  if((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State == CAR_PASSED)){
+
+    gateState = GATE_OPENING;
+    Serial.println("gate opening, 4s");
+    delay(4000);
+    safetyLoop2State = CAR_DETECTED;
+    Serial.println("Loop2: car detected");
+
+    gateState = GATE_OPEN;
+    Serial.println("gate open");
+
+
+  } else if ((safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)){
+
+    gateState = GATE_CLOSING;
+    Serial.println("gate closing, 4s");
+    delay(4000);
+
+    gateState = GATE_CLOSED;
+    Serial.println("gate closed");
+
+  }
 
   // Safety loop handler (behind the gate)
   /* ... */
@@ -85,4 +135,9 @@ void loop() {
   */
   /* ... */
 
-} 
+}
+
+void trafficLight(bool setLight){
+  digitalWrite(GREENLIGHTPIN, setLight);
+  digitalWrite(REDLIGHTPIN, !setLight);
+}
