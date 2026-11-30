@@ -70,7 +70,8 @@ void loop() {
   int safetyLoop1Level = digitalRead(SAFETYLOOP1PIN);
 
   // Safety loop handler (in front of the gate)
-  if (safetyLoop1Level != prevSafetyLoop1Level) { //edge detect
+  if (safetyLoop1Level != prevSafetyLoop1Level) { //edge detect + no bounce
+
     if (safetyLoop1Level == LOW) {
       safetyLoop1State = CAR_DETECTED; // car stops on the safety loop.
       Serial.println("Loop1: car detected");
@@ -78,13 +79,15 @@ void loop() {
       safetyLoop1State = CAR_PASSED; // car drives through and passes the safety loop.
       Serial.println("Loop1: car passed");
     }
-    //delay(40);
+
+    delay(40);
     prevSafetyLoop1Level = safetyLoop1Level;
     }
 
   int safetyLoop2Level = digitalRead(SAFETYLOOP2PIN);
 
-  if (safetyLoop2Level != prevSafetyLoop2Level){ //edge detect
+  if (safetyLoop2Level != prevSafetyLoop2Level){ //edge detect + no bounce
+
     if(safetyLoop2Level == LOW){
       safetyLoop2State = CAR_DETECTED;
       Serial.println("Loop2: car detected");
@@ -92,7 +95,8 @@ void loop() {
       safetyLoop2State = CAR_PASSED;
       Serial.println("Loop2: car passed");
     }
-  prevSafetyLoop2Level = safetyLoop2Level;
+    delay(40);
+    prevSafetyLoop2Level = safetyLoop2Level;
   }
 
   if((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State == CAR_PASSED)){
