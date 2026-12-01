@@ -38,6 +38,7 @@ const int ERROR = 10; // Some error occurred (optional)
 
 int safetyLoop1State = UNKNOWN; // Useful to keep track of state, see constants above.
 int safetyLoop2State = UNKNOWN; // Useful to keep track of state, see constants above.
+int safetyLoopState = UNKNOWN;
 int gateState = GATE_CLOSED; // Useful to keep track of state, see constants above.
 int prevSafetyLoop1Level = HIGH;
 int prevSafetyLoop2Level = HIGH;
@@ -48,10 +49,17 @@ int prevSafetyLoop2Level = HIGH;
 //
 
 void trafficLight(bool);
+void closeGate();
+void readState();
+int loopHandler(int, int, int, int);
 
 void setup() {
 
   Serial.begin(9600);
+  /*
+  Serial.setTimeout(30000);
+  Serial.println("Enter command: ");
+  */
 
   pinMode(SAFETYLOOP1PIN, INPUT_PULLUP);
   pinMode(SAFETYLOOP2PIN, INPUT_PULLUP);
@@ -65,83 +73,83 @@ void loop() {
   }else if (gateState == GATE_OPEN){
     trafficLight(true);
   }
+  
+  /*
+  static String userCommand = "unknown";
+  userCommand = Serial.readStringUntil('\n');
+  */
 
   // Read both safety loops.
-  int safetyLoop1Level = digitalRead(SAFETYLOOP1PIN);
-
-  // Safety loop handler (in front of the gate)
-  if (safetyLoop1Level != prevSafetyLoop1Level) { //edge detect + no bounce
-
-    if (safetyLoop1Level == LOW) {
-      safetyLoop1State = CAR_DETECTED; // car stops on the safety loop.
-      Serial.println("Loop1: car detected");
-    } else {
-      safetyLoop1State = CAR_PASSED; // car drives through and passes the safety loop.
-      Serial.println("Loop1: car passed");
-    }
-
-    delay(40);
-    prevSafetyLoop1Level = safetyLoop1Level;
-    }
-
-  int safetyLoop2Level = digitalRead(SAFETYLOOP2PIN);
-
-  if (safetyLoop2Level != prevSafetyLoop2Level){ //edge detect + no bounce
-
-    if(safetyLoop2Level == LOW){
-      safetyLoop2State = CAR_DETECTED;
-      Serial.println("Loop2: car detected");
-    }else{
-      safetyLoop2State = CAR_PASSED;
-      Serial.println("Loop2: car passed");
-    }
-    delay(40);
-    prevSafetyLoop2Level = safetyLoop2Level;
-  }
+  readState();
 
   if((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State == CAR_PASSED)){
 
     gateState = GATE_OPENING;
     Serial.println("gate opening, 4s");
-    delay(4000);
-    safetyLoop2State = CAR_DETECTED;
-    Serial.println("Loop2: car detected");
+    delay(2000);
+    readState();
+    delay(2000);
 
-    gateState = GATE_OPEN;
-    Serial.println("gate open");
+    if(((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) && ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))){
+      closeGate();
 
+    }else{
+      safetyLoop2State = CAR_DETECTED;
+      Serial.println("Loop2: car detected");
+
+      gateState = GATE_OPEN;
+      Serial.println("gate open");
+    }
 
   } else if ((safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)){
 
-    gateState = GATE_CLOSING;
-    Serial.println("gate closing, 4s");
-    delay(4000);
-
-    gateState = GATE_CLOSED;
-    Serial.println("gate closed");
+    closeGate();
 
   }
-
-  // Safety loop handler (behind the gate)
-  /* ... */
-  /* TIPS:
-  Use the variables safetyLoop1State, safetyLoop1State, gateState in conditions to
-  decide if the gate must be opened or closed, and if the traffic light must to be turned on green
-  or red. Avoid spamming the output pins.
-
-  The variables safetyLoop1State and safetyLoop2State hold the “state” of the safety loops, namely
-  it can hold the values UNKNOWN, CAR_DETECTED and CAR_PASSED. What do these values mean in the
-  system?
-  Use compositional or nested if-then or if-then-else constructs. E.g.:
-  if (((safetyLoop1State == …) && (safetyLoop2State == …) && ((gateState == …)) {
-  ...
-  }
-  */
-  /* ... */
 
 }
 
 void trafficLight(bool setLight){
   digitalWrite(GREENLIGHTPIN, setLight);
   digitalWrite(REDLIGHTPIN, !setLight);
+}
+
+void closeGate(){
+  gateState = GATE_CLOSING;
+  Serial.println("gate closing, 4s");
+  delay(4000);
+
+  gateState = GATE_CLOSED;
+  Serial.println("gate closed");
+}
+
+void readState() {
+  int safetyLoop1Level = digitalRead(SAFETYLOOP1PIN);
+  safetyLoop1State = loopHandler(safetyLoop1Level, prevSafetyLoop1Level, safetyLoop1State, 1);
+  prevSafetyLoop1Level = safetyLoop1Level;
+
+  int safetyLoop2Level = digitalRead(SAFETYLOOP2PIN);
+  safetyLoop2State = loopHandler(safetyLoop2Level, prevSafetyLoop2Level, safetyLoop2State, 2);
+  prevSafetyLoop2Level = safetyLoop2Level;
+}
+
+int loopHandler(int safetyLoopLevel, int prevSafetyLoopLevel, int currentState, int loop) {
+  int newState = currentState;
+
+  if (safetyLoopLevel != prevSafetyLoopLevel) { // edge detect + debounce
+    if (safetyLoopLevel == LOW) {
+      newState = CAR_DETECTED;
+      Serial.print("Loop");
+      Serial.print(loop);
+      Serial.println(": car detected");
+    } else {
+      newState = CAR_PASSED;
+      Serial.print("Loop");
+      Serial.print(loop);
+      Serial.println(": car passed");
+    }
+    delay(40);
+  }
+
+  return newState;
 }
