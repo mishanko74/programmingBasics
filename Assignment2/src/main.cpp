@@ -44,7 +44,7 @@ int loopHandler(int, int, int, int); // edge detection and debouncing for readin
 void closeGate(); // gate closing logic
 void gateHandler(); // gate logic
 String readUserCommand(); // accumulating chars until \n
-void handleUserCommand(String);
+void handleUserCommand(String); // user command logic
 
 void setup() {
 
