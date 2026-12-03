@@ -9,9 +9,7 @@
 
 #include <Arduino.h>
 
-//
-// Constants
-//
+// consts
 
 // I/O pins
 const int SAFETYLOOP1PIN = 9;
@@ -19,47 +17,38 @@ const int SAFETYLOOP2PIN = 8;
 const int REDLIGHTPIN = 4;
 const int GREENLIGHTPIN = 5;
 
-// The following constants can be useful to keep track of states
-const int UNKNOWN = 0; // Initial state.
-const int CAR_DETECTED = 1; // Safety loop detects a car
-const int CAR_PASSED = 2; // Safety loop no longer detects a car
+// states
+const int UNKNOWN = 0; // initial
+const int CAR_DETECTED = 1; // safety loop detects a car
+const int CAR_PASSED = 2; // safety loop no longer detects a car
 
-const int GATE_OPENING = 3; // Gate is opening
-const int GATE_OPEN = 4; // Gate is fully open
-const int GATE_CLOSING = 5; // Gate is closing
-const int GATE_CLOSED = 6; // Gate is fully closed
+const int GATE_OPENING = 3; // gate is opening
+const int GATE_OPEN = 4; // gate is fully opened
+const int GATE_CLOSING = 5; // gate is closing
+const int GATE_CLOSED = 6; // gate is fully closed
 
-const int ERROR = 10; // Some error occurred (optional)
-/* You can add more constants. */
+// variables
 
-//
-// Variables
-//
-
-int safetyLoop1State = UNKNOWN; // Useful to keep track of state, see constants above.
-int safetyLoop2State = UNKNOWN; // Useful to keep track of state, see constants above.
-int safetyLoopState = UNKNOWN;
-int gateState = GATE_CLOSED; // Useful to keep track of state, see constants above.
+int safetyLoop1State = UNKNOWN;
+int safetyLoop2State = UNKNOWN;
+int gateState = GATE_CLOSED;
 int prevSafetyLoop1Level = HIGH;
 int prevSafetyLoop2Level = HIGH;
-/* You can add more global variables. */
+bool userOpening = false;
 
-//
-// Functions
-//
+// function declarations
 
-void trafficLight(bool);
-void closeGate();
-void readState();
-int loopHandler(int, int, int, int);
+void trafficLight(bool); // green (=true) or red (=false) light
+void readState(); // reads both safety loops
+int loopHandler(int, int, int, int); // edge detection and debouncing for reading loops
+void closeGate(); // gate closing logic
+void gateHandler(); // gate logic
+String readUserCommand(); // accumulating chars until \n
+void handleUserCommand(String);
 
 void setup() {
 
   Serial.begin(9600);
-  /*
-  Serial.setTimeout(30000);
-  Serial.println("Enter command: ");
-  */
 
   pinMode(SAFETYLOOP1PIN, INPUT_PULLUP);
   pinMode(SAFETYLOOP2PIN, INPUT_PULLUP);
@@ -68,59 +57,28 @@ void setup() {
 }
 void loop() {
 
-  if(gateState == GATE_CLOSED){
-    trafficLight(false); //true == green light, false == red light
-  }else if (gateState == GATE_OPEN){
+  if (gateState == GATE_OPEN) {
     trafficLight(true);
+  }else{
+    trafficLight(false);
   }
   
-  /*
-  static String userCommand = "unknown";
-  userCommand = Serial.readStringUntil('\n');
-  */
-
-  // Read both safety loops.
-  readState();
-
-  if((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State == CAR_PASSED)){
-
-    gateState = GATE_OPENING;
-    Serial.println("gate opening, 4s");
-    delay(2000);
-    readState();
-    delay(2000);
-
-    if(((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) && ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))){
-      closeGate();
-
-    }else{
-      safetyLoop2State = CAR_DETECTED;
-      Serial.println("Loop2: car detected");
-
-      gateState = GATE_OPEN;
-      Serial.println("gate open");
-    }
-
-  } else if ((safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)){
-
-    closeGate();
-
+  String userCommand = readUserCommand();
+  if (userCommand.length() > 0) {
+    handleUserCommand(userCommand);
   }
 
+  readState();
+
+  gateHandler();
+
 }
 
-void trafficLight(bool setLight){
+// function definitions
+
+void trafficLight(bool setLight) {
   digitalWrite(GREENLIGHTPIN, setLight);
   digitalWrite(REDLIGHTPIN, !setLight);
-}
-
-void closeGate(){
-  gateState = GATE_CLOSING;
-  Serial.println("gate closing, 4s");
-  delay(4000);
-
-  gateState = GATE_CLOSED;
-  Serial.println("gate closed");
 }
 
 void readState() {
@@ -135,8 +93,8 @@ void readState() {
 
 int loopHandler(int safetyLoopLevel, int prevSafetyLoopLevel, int currentState, int loop) {
   int newState = currentState;
-
-  if (safetyLoopLevel != prevSafetyLoopLevel) { // edge detect + debounce
+  static unsigned long btnTime[2] = {0, 0};
+  if ((safetyLoopLevel != prevSafetyLoopLevel) && (millis() - btnTime[loop-1] >= 40UL)) { // edge detect + debounce
     if (safetyLoopLevel == LOW) {
       newState = CAR_DETECTED;
       Serial.print("Loop");
@@ -148,8 +106,118 @@ int loopHandler(int safetyLoopLevel, int prevSafetyLoopLevel, int currentState, 
       Serial.print(loop);
       Serial.println(": car passed");
     }
-    delay(40);
+    btnTime[loop-1] = millis();
   }
 
   return newState;
+}
+
+void closeGate() {
+  static bool isClosing = false;
+  static unsigned long startTime = 0;
+
+  if (!isClosing) {
+    gateState = GATE_CLOSING;
+    startTime = millis();
+    isClosing = true;
+    Serial.println("gate closing, 4s");
+  }
+
+  if (millis() - startTime >= 4000UL) {
+    gateState = GATE_CLOSED;
+    isClosing = false;
+    Serial.println("gate closed");
+  }
+}
+
+void gateHandler() {
+
+  static unsigned long openStartTime = 0;
+
+  if ((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State != CAR_DETECTED)) {
+    gateState = GATE_OPENING;
+    userOpening = false;
+    openStartTime = millis();
+    Serial.println("gate opening, 4s");
+  }
+
+  if (gateState == GATE_OPENING) {
+    if (openStartTime == 0) {
+      openStartTime = millis();
+    }
+
+    if ((millis() - openStartTime) >= 4000UL) {
+      openStartTime = 0;
+
+      if (userOpening) {
+        userOpening = false;
+        gateState = GATE_OPEN;
+        Serial.println("gate open");
+      } else if (((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) &&
+                 ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))) {
+        closeGate();
+      } else {
+        safetyLoop2State = CAR_DETECTED;
+        Serial.println("Loop2: car detected");
+        gateState = GATE_OPEN;
+        Serial.println("gate open");
+      }
+    }
+  } else if ((safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)) {
+    closeGate();
+  }
+
+  if (gateState == GATE_CLOSING) {
+    closeGate();
+  }
+}
+
+String readUserCommand() {
+  static String addChar = "";
+
+  while (Serial.available() > 0) {
+    char c = Serial.read();
+    if (c == '\n') {
+      addChar.trim();
+      addChar.toLowerCase();
+      String cmd = addChar;
+      addChar = "";
+      return cmd;
+    }
+    if (c != '\r') {
+      addChar += c;
+    }
+  }
+
+  return "";
+}
+
+void handleUserCommand(String userCommand) {
+
+  if (userCommand == "open") {
+    if (gateState == GATE_OPEN) {
+      Serial.println("gate is already opened");
+
+    } else if (gateState == GATE_OPENING) {
+      Serial.println("gate is already opening");
+      
+    } else {
+      gateState = GATE_OPENING;
+      userOpening = true;
+      Serial.println("gate opening, 4s");
+    }
+  } else if (userCommand == "close") {
+    
+    if (safetyLoop1State == CAR_DETECTED || safetyLoop2State == CAR_DETECTED) {
+      Serial.println("error: car on safety loop");
+
+    } else if (gateState == GATE_CLOSED) {
+      Serial.println("error: gate is already closed");
+
+    } else {
+      gateState = GATE_CLOSING;
+    }
+  } else {
+    Serial.println("error: unknown command");
+  }
 }
