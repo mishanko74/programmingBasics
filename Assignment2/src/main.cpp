@@ -50,39 +50,37 @@ void setup() {
 
   Serial.begin(9600);
 
-  pinMode(SAFETYLOOP1PIN, INPUT_PULLUP); //konfiguracia pinov
+  pinMode(SAFETYLOOP1PIN, INPUT_PULLUP);
   pinMode(SAFETYLOOP2PIN, INPUT_PULLUP);
   pinMode(REDLIGHTPIN, OUTPUT);
   pinMode(GREENLIGHTPIN, OUTPUT);
 }
 void loop() {
 
-  if (gateState == GATE_OPEN) { // ak je brana otvorena svieti na zeleno, inak na cerveno
+  if (gateState == GATE_OPEN) {
     trafficLight(true);
   }else{
     trafficLight(false);
   }
   
-  String userCommand = readUserCommand(); // cita user command pouzitim funkcie readUserCommand
-  if (userCommand.length() > 0) { // ak je command dlhsi ako 1 
-    handleUserCommand(userCommand); // handluje command
+  String userCommand = readUserCommand();
+  if (userCommand.length() > 0) {
+    handleUserCommand(userCommand);
   }
 
-  readState(); // vola funkciu na precitanie stavov oboch loopov
+  readState();
 
-  gateHandler(); // vola funkciu na handling spravania brany
+  gateHandler();
 
 }
 
 // function definitions
-// kratke vysvetlenie co robia funkcie uz je hore aj po anglicky
 
 void trafficLight(bool setLight) {
-  digitalWrite(GREENLIGHTPIN, setLight); //if true (true cize zapne svetlo)
-  digitalWrite(REDLIGHTPIN, !setLight); //if false (not false = true, cize zapne svetlo)
+  digitalWrite(GREENLIGHTPIN, setLight);
+  digitalWrite(REDLIGHTPIN, !setLight);
 }
 
- // basically co robi toto je ze to precita stavy a updatne previous stavy jednotlivych loops pomocou loopHandler
 void readState() {
   int safetyLoop1Level = digitalRead(SAFETYLOOP1PIN);
   safetyLoop1State = loopHandler(safetyLoop1Level, prevSafetyLoop1Level, safetyLoop1State, 1);
@@ -93,41 +91,39 @@ void readState() {
   prevSafetyLoop2Level = safetyLoop2Level;
 }
 
-// edge detect + debounce logika ako vysvetlene na hodine
 int loopHandler(int safetyLoopLevel, int prevSafetyLoopLevel, int currentState, int loop) {
-  int newState = currentState; // newState sa používa aby to mohlo spraviť pre obe slučky, inak by sa mohli navzajom prepisat
-  static unsigned long btnTime[2] = {0, 0}; // array s 2 elementmi aby sme odlisili debounce timing pre loop 1 a 2
-  if ((safetyLoopLevel != prevSafetyLoopLevel) && (millis() - btnTime[loop-1] >= 40UL)) { // edge detect + debounce podmienka
-    if (safetyLoopLevel == LOW) { // tlacitko stlacene
+  int newState = currentState;
+  static unsigned long btnTime[2] = {0, 0};
+  if ((safetyLoopLevel != prevSafetyLoopLevel) && (millis() - btnTime[loop-1] >= 40UL)) {
+    if (safetyLoopLevel == LOW) {
       newState = CAR_DETECTED;
       Serial.print("Loop");
       Serial.print(loop);
       Serial.println(": car detected");
-    } else { // tlacitko pustene
+    } else {
       newState = CAR_PASSED;
       Serial.print("Loop");
       Serial.print(loop);
       Serial.println(": car passed");
     }
-    btnTime[loop-1] = millis(); // updatne cas pre debouncing logiku
+    btnTime[loop-1] = millis();
   }
 
-  return newState; // vrati state loopu
+  return newState;
 }
 
-// logika na zatvaranie brany s millis aby to bolo presne 4s a aby to nepauzlo program
 void closeGate() {
   static bool isClosing = false;
   static unsigned long startTime = 0;
 
-  if (!isClosing) { //ak zatvaranie nezacalo, zacne, inak by to prepisovalo starttime zakazdym
+  if (!isClosing) {
     gateState = GATE_CLOSING;
     startTime = millis();
     isClosing = true;
     Serial.println("gate closing, 4s");
   }
 
-  if (millis() - startTime >= 4000UL) { //ked prejdu 4s, brana sa zavrie
+  if (millis() - startTime >= 4000UL) {
     gateState = GATE_CLOSED;
     isClosing = false;
     Serial.println("gate closed");
@@ -136,35 +132,30 @@ void closeGate() {
 
 void gateHandler() {
 
-  static unsigned long openStartTime = 0; // premenna co uklada kedy sa zacala otvarat brana
+  static unsigned long openStartTime = 0;
 
-  // podmienka pre otvaranie brany, zacne pocitat 4s
   if ((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State != CAR_DETECTED)) {
     gateState = GATE_OPENING;
     userOpening = false;
     openStartTime = millis();
     Serial.println("gate opening, 4s");
   }
-  // toto je len na to ked to zacneme otvarat cez command aby sa zacali pocitat 4 sekundy tiez
+
   if (gateState == GATE_OPENING) {
     if (openStartTime == 0) {
       openStartTime = millis();
     }
 
-    // kontroluje či ubehli 4 sekundy - brana sa ide otvorit
     if ((millis() - openStartTime) >= 4000UL) {
-      openStartTime = 0; // vynuluje timer na otvorenie brany
+      openStartTime = 0;
 
-      if (userOpening) {  // vynuluje userOpening state
-        userOpening = false;
+      if (userOpening) {
         gateState = GATE_OPEN;
         Serial.println("gate open");
-        
-        // ak auto vycuvalo, brana sa zavrie
+
       } else if (((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) && ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))) {
         closeGate();
         
-        // defaultna funkcia pri normalnom otvoreni brany
       } else {
         safetyLoop2State = CAR_DETECTED;
         Serial.println("Loop2: car detected");
@@ -172,65 +163,70 @@ void gateHandler() {
         Serial.println("gate open");
       }
     }
-    // ak auto preslo, triggerne closegate
-  } else if ((safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)) {
+
+  } else if (!userOpening && (safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)) {
     closeGate();
   }
 
-  // ak sa brana zatvara, triggerne closegate kvoli casovani 4s v closegate
+  if (safetyLoop2State == CAR_DETECTED) {
+    userOpening = false;
+  }
+
   if (gateState == GATE_CLOSING) {
     closeGate();
   }
+
+  if (gateState == GATE_CLOSED) {
+    userOpening = false;
+  }
 }
 
-// citanie commandu, cita vsetko po enter aj ked ubehne delay serial.readu, pridava to do commandu az po 'enter'
 String readUserCommand() {
   static String addChar = "";
 
   while (Serial.available() > 0) {
     char c = Serial.read();
-    if (c == '\n') { // ked nacita enter, oreze prikaz, da ho do lowercasu vynuluje "buffer" a returne ho
+    if (c == '\n') {
       addChar.trim();
       addChar.toLowerCase();
       String cmd = addChar;
       addChar = "";
       return cmd;
     }
-    if (c != '\r') { // ked to da na dalsi riadok, nic si z toho nerobi a pokracuje citat cmd
+    if (c != '\r') {
       addChar += c;
     }
   }
 
-  return ""; // ak neprecital cmd po 'enter' returne nic
+  return "";
 }
 
-// handlovanie commandov
 void handleUserCommand(String userCommand) {
 
-  if (userCommand == "open") { // moznosti pre open
+  if (userCommand == "open") {
     if (gateState == GATE_OPEN) {
-      Serial.println("gate is already opened"); // ak je uz otvorene
+      Serial.println("gate is already opened");
 
     } else if (gateState == GATE_OPENING) {
-      Serial.println("gate is already opening"); // ak sa uz otvara
+      Serial.println("gate is already opening");
       
     } else {
       gateState = GATE_OPENING;
-      userOpening = true; // updatne useropening state
-      Serial.println("gate opening, 4s"); // jedine kedy sa nieco deje
+      userOpening = true;
+      Serial.println("gate opening, 4s");
     }
-  } else if (userCommand == "close") { // moznosti pre close
+  } else if (userCommand == "close") {
     
     if (safetyLoop1State == CAR_DETECTED || safetyLoop2State == CAR_DETECTED) {
-      Serial.println("error: car on safety loop"); // ak su auta na loopoch tak nic
+      Serial.println("error: car on safety loop");
 
     } else if (gateState == GATE_CLOSED) {
-      Serial.println("error: gate is already closed"); // ak je zavreta tak nic
+      Serial.println("error: gate is already closed");
 
     } else {
-      gateState = GATE_CLOSING; // jedina valid moznost
+      gateState = GATE_CLOSING;
     }
   } else {
-    Serial.println("error: unknown command"); // ak je zadany iny cmd ako 'open' alebo 'close'
+    Serial.println("error: unknown command");
   }
 }
