@@ -34,7 +34,7 @@ int safetyLoop2State = UNKNOWN;
 int gateState = GATE_CLOSED;
 int prevSafetyLoop1Level = HIGH;
 int prevSafetyLoop2Level = HIGH;
-bool userOpening = false;
+bool userOpening = false; // state of user opening the gate through cmd
 
 // function declarations
 
@@ -138,27 +138,33 @@ void gateHandler() {
 
   static unsigned long openStartTime = 0; // premenna co uklada kedy sa zacala otvarat brana
 
+  // podmienka pre otvaranie brany, zacne pocitat 4s
   if ((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State != CAR_DETECTED)) {
     gateState = GATE_OPENING;
     userOpening = false;
     openStartTime = millis();
     Serial.println("gate opening, 4s");
   }
-
+  // toto je len na to ked to zacneme otvarat cez command aby sa zacali pocitat 4 sekundy tiez
   if (gateState == GATE_OPENING) {
     if (openStartTime == 0) {
       openStartTime = millis();
     }
 
+    // kontroluje či ubehli 4 sekundy - brana sa ide otvorit
     if ((millis() - openStartTime) >= 4000UL) {
-      openStartTime = 0;
+      openStartTime = 0; // vynuluje timer na otvorenie brany
 
-      if (userOpening) {
+      if (userOpening) {  // vynuluje userOpening state
         userOpening = false;
         gateState = GATE_OPEN;
         Serial.println("gate open");
+        
+        // ak auto vycuvalo, brana sa zavrie
       } else if (((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) && ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))) {
         closeGate();
+        
+        // defaultna funkcia pri normalnom otvoreni brany
       } else {
         safetyLoop2State = CAR_DETECTED;
         Serial.println("Loop2: car detected");
@@ -166,61 +172,65 @@ void gateHandler() {
         Serial.println("gate open");
       }
     }
+    // ak auto preslo, triggerne closegate
   } else if ((safetyLoop2State == CAR_PASSED) && (gateState == GATE_OPEN)) {
     closeGate();
   }
 
+  // ak sa brana zatvara, triggerne closegate kvoli casovani 4s v closegate
   if (gateState == GATE_CLOSING) {
     closeGate();
   }
 }
 
+// citanie commandu, cita vsetko po enter aj ked ubehne delay serial.readu, pridava to do commandu az po 'enter'
 String readUserCommand() {
   static String addChar = "";
 
   while (Serial.available() > 0) {
     char c = Serial.read();
-    if (c == '\n') {
+    if (c == '\n') { // ked nacita enter, oreze prikaz, da ho do lowercasu vynuluje "buffer" a returne ho
       addChar.trim();
       addChar.toLowerCase();
       String cmd = addChar;
       addChar = "";
       return cmd;
     }
-    if (c != '\r') {
+    if (c != '\r') { // ked to da na dalsi riadok, nic si z toho nerobi a pokracuje citat cmd
       addChar += c;
     }
   }
 
-  return "";
+  return ""; // ak neprecital cmd po 'enter' returne nic
 }
 
+// handlovanie commandov
 void handleUserCommand(String userCommand) {
 
-  if (userCommand == "open") {
+  if (userCommand == "open") { // moznosti pre open
     if (gateState == GATE_OPEN) {
-      Serial.println("gate is already opened");
+      Serial.println("gate is already opened"); // ak je uz otvorene
 
     } else if (gateState == GATE_OPENING) {
-      Serial.println("gate is already opening");
+      Serial.println("gate is already opening"); // ak sa uz otvara
       
     } else {
       gateState = GATE_OPENING;
-      userOpening = true;
-      Serial.println("gate opening, 4s");
+      userOpening = true; // updatne useropening state
+      Serial.println("gate opening, 4s"); // jedine kedy sa nieco deje
     }
-  } else if (userCommand == "close") {
+  } else if (userCommand == "close") { // moznosti pre close
     
     if (safetyLoop1State == CAR_DETECTED || safetyLoop2State == CAR_DETECTED) {
-      Serial.println("error: car on safety loop");
+      Serial.println("error: car on safety loop"); // ak su auta na loopoch tak nic
 
     } else if (gateState == GATE_CLOSED) {
-      Serial.println("error: gate is already closed");
+      Serial.println("error: gate is already closed"); // ak je zavreta tak nic
 
     } else {
-      gateState = GATE_CLOSING;
+      gateState = GATE_CLOSING; // jedina valid moznost
     }
   } else {
-    Serial.println("error: unknown command");
+    Serial.println("error: unknown command"); // ak je zadany iny cmd ako 'open' alebo 'close'
   }
 }
