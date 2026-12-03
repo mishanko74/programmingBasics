@@ -18,7 +18,7 @@ const int REDLIGHTPIN = 4;
 const int GREENLIGHTPIN = 5;
 
 // states
-const int UNKNOWN = 0; // initial
+const int UNKNOWN = 0; // initial state
 const int CAR_DETECTED = 1; // safety loop detects a car
 const int CAR_PASSED = 2; // safety loop no longer detects a car
 
@@ -50,37 +50,39 @@ void setup() {
 
   Serial.begin(9600);
 
-  pinMode(SAFETYLOOP1PIN, INPUT_PULLUP);
+  pinMode(SAFETYLOOP1PIN, INPUT_PULLUP); //konfiguracia pinov
   pinMode(SAFETYLOOP2PIN, INPUT_PULLUP);
   pinMode(REDLIGHTPIN, OUTPUT);
   pinMode(GREENLIGHTPIN, OUTPUT);
 }
 void loop() {
 
-  if (gateState == GATE_OPEN) {
+  if (gateState == GATE_OPEN) { // ak je brana otvorena svieti na zeleno, inak na cerveno
     trafficLight(true);
   }else{
     trafficLight(false);
   }
   
-  String userCommand = readUserCommand();
-  if (userCommand.length() > 0) {
-    handleUserCommand(userCommand);
+  String userCommand = readUserCommand(); // cita user command pouzitim funkcie readUserCommand
+  if (userCommand.length() > 0) { // ak je command dlhsi ako 1 
+    handleUserCommand(userCommand); // handluje command
   }
 
-  readState();
+  readState(); // vola funkciu na precitanie stavov oboch loopov
 
-  gateHandler();
+  gateHandler(); // vola funkciu na handling spravania brany
 
 }
 
 // function definitions
+// kratke vysvetlenie co robia funkcie uz je hore aj po anglicky
 
 void trafficLight(bool setLight) {
-  digitalWrite(GREENLIGHTPIN, setLight);
-  digitalWrite(REDLIGHTPIN, !setLight);
+  digitalWrite(GREENLIGHTPIN, setLight); //if true (true cize zapne svetlo)
+  digitalWrite(REDLIGHTPIN, !setLight); //if false (not false = true, cize zapne svetlo)
 }
 
+ // basically co robi toto je ze to precita stavy a updatne previous stavy jednotlivych loops pomocou loopHandler
 void readState() {
   int safetyLoop1Level = digitalRead(SAFETYLOOP1PIN);
   safetyLoop1State = loopHandler(safetyLoop1Level, prevSafetyLoop1Level, safetyLoop1State, 1);
@@ -91,39 +93,41 @@ void readState() {
   prevSafetyLoop2Level = safetyLoop2Level;
 }
 
+// edge detect + debounce logika ako vysvetlene na hodine
 int loopHandler(int safetyLoopLevel, int prevSafetyLoopLevel, int currentState, int loop) {
-  int newState = currentState;
-  static unsigned long btnTime[2] = {0, 0};
-  if ((safetyLoopLevel != prevSafetyLoopLevel) && (millis() - btnTime[loop-1] >= 40UL)) { // edge detect + debounce
-    if (safetyLoopLevel == LOW) {
+  int newState = currentState; // newState sa používa aby to mohlo spraviť pre obe slučky, inak by sa mohli navzajom prepisat
+  static unsigned long btnTime[2] = {0, 0}; // array s 2 elementmi aby sme odlisili debounce timing pre loop 1 a 2
+  if ((safetyLoopLevel != prevSafetyLoopLevel) && (millis() - btnTime[loop-1] >= 40UL)) { // edge detect + debounce podmienka
+    if (safetyLoopLevel == LOW) { // tlacitko stlacene
       newState = CAR_DETECTED;
       Serial.print("Loop");
       Serial.print(loop);
       Serial.println(": car detected");
-    } else {
+    } else { // tlacitko pustene
       newState = CAR_PASSED;
       Serial.print("Loop");
       Serial.print(loop);
       Serial.println(": car passed");
     }
-    btnTime[loop-1] = millis();
+    btnTime[loop-1] = millis(); // updatne cas pre debouncing logiku
   }
 
-  return newState;
+  return newState; // vrati state loopu
 }
 
+// logika na zatvaranie brany s millis aby to bolo presne 4s a aby to nepauzlo program
 void closeGate() {
   static bool isClosing = false;
   static unsigned long startTime = 0;
 
-  if (!isClosing) {
+  if (!isClosing) { //ak zatvaranie nezacalo, zacne, inak by to prepisovalo starttime zakazdym
     gateState = GATE_CLOSING;
     startTime = millis();
     isClosing = true;
     Serial.println("gate closing, 4s");
   }
 
-  if (millis() - startTime >= 4000UL) {
+  if (millis() - startTime >= 4000UL) { //ked prejdu 4s, brana sa zavrie
     gateState = GATE_CLOSED;
     isClosing = false;
     Serial.println("gate closed");
@@ -132,7 +136,7 @@ void closeGate() {
 
 void gateHandler() {
 
-  static unsigned long openStartTime = 0;
+  static unsigned long openStartTime = 0; // premenna co uklada kedy sa zacala otvarat brana
 
   if ((gateState == GATE_CLOSED) && (safetyLoop1State == CAR_DETECTED) && (safetyLoop2State != CAR_DETECTED)) {
     gateState = GATE_OPENING;
@@ -153,8 +157,7 @@ void gateHandler() {
         userOpening = false;
         gateState = GATE_OPEN;
         Serial.println("gate open");
-      } else if (((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) &&
-                 ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))) {
+      } else if (((safetyLoop1State == CAR_PASSED) || (safetyLoop1State == UNKNOWN)) && ((safetyLoop2State == CAR_PASSED) || (safetyLoop2State == UNKNOWN))) {
         closeGate();
       } else {
         safetyLoop2State = CAR_DETECTED;
