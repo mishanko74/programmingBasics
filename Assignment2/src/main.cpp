@@ -27,6 +27,8 @@ const int GATE_OPEN = 4; // gate is fully opened
 const int GATE_CLOSING = 5; // gate is closing
 const int GATE_CLOSED = 6; // gate is fully closed
 
+// enum GateState { GATE_OPENING, GATE_OPEN, GATE_CLOSING, GATE_CLOSED };
+
 // variables
 
 int safetyLoop1State = UNKNOWN;
@@ -35,6 +37,10 @@ int gateState = GATE_CLOSED;
 int prevSafetyLoop1Level = HIGH;
 int prevSafetyLoop2Level = HIGH;
 bool userOpening = false; // state of user opening the gate through cmd
+
+// struct State {
+//   int a, b, c;
+// };
 
 // function declarations
 
@@ -86,6 +92,7 @@ void readState() {
   safetyLoop1State = loopHandler(safetyLoop1Level, prevSafetyLoop1Level, safetyLoop1State, 1);
   prevSafetyLoop1Level = safetyLoop1Level;
 
+  // lookup DDRD, PORTA, PORTB, etc... to see how you can do faster reads & writea
   int safetyLoop2Level = digitalRead(SAFETYLOOP2PIN);
   safetyLoop2State = loopHandler(safetyLoop2Level, prevSafetyLoop2Level, safetyLoop2State, 2);
   prevSafetyLoop2Level = safetyLoop2Level;
@@ -93,6 +100,7 @@ void readState() {
 
 int loopHandler(int safetyLoopLevel, int prevSafetyLoopLevel, int currentState, int loop) {
   int newState = currentState;
+   //GateState newState = GATE_CLOSED;
   static unsigned long btnTime[2] = {0, 0};
   if ((safetyLoopLevel != prevSafetyLoopLevel) && (millis() - btnTime[loop-1] >= 40UL)) {
     if (safetyLoopLevel == LOW) {
