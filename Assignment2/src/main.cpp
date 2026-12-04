@@ -201,7 +201,7 @@ String readUserCommand() {
       addChar = "";
       return cmd;
     }
-    if (c != '\r') {
+    if (c != '\r') { // this is probably useless, for current pio.ini settings
       addChar += c;
     }
   }
