@@ -13,11 +13,10 @@ const int DIO = 11;
 // States
 enum buttonState {NO_CHANGE, PRESSED, RELEASED};
 enum lockState {IDLE, UNLOCKED, LOCKED, ALARM};
+
 enum pins {GREEN = 5, RED = 4, BUZZER = 3};
 
-//
 // Variables
-//
 
 struct Button {
     const int PIN_NUMBER;
