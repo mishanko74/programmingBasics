@@ -152,6 +152,7 @@ void LockHandler() {
             lockCount += 1;
         }
         UpdateDisplay(NO_CHANGE, NO_CHANGE, true);
+        display.power(false);
     }
 
     if (lock == UNLOCKED) {
@@ -244,6 +245,7 @@ void Unlock(){
     digitalWrite(GREEN, HIGH);
     delay(5000);
     digitalWrite(GREEN, LOW);
+    display.power(true);
 }
 
 
@@ -252,6 +254,7 @@ void Lock(){
     digitalWrite(RED, HIGH);
     delay(250);
     digitalWrite(RED,LOW);
+    display.power(true);
 }
 
 
@@ -290,4 +293,5 @@ void Alarm(){
     digitalWrite(RED, LOW);
     Serial.println("alarm turned off");
     noTone(BUZZER);
+    display.power(true);
 }
