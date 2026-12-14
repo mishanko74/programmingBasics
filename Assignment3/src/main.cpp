@@ -144,7 +144,7 @@ void LockHandler() {
     static int lockCount = 0;
 
     if (lock == IDLE && code != -1) {
-        if (IsValidCode((unsigned int)code)) {
+        if (IsValidCode(code)) {
             lock = UNLOCKED;
             lockCount = 0;
         } else {
