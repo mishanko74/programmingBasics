@@ -251,11 +251,12 @@ void ShowBrightness(){
 
 
 void BlindsHandler(int brightness) {
+
   const int lowThreshold = 100;
   const int highThreshold = 850;
   static unsigned long blindsTimer = 0;
 
-  if (millis() <= blindsTimer) {
+  if (millis() < blindsTimer) {
     if (blindsState == UP) {
       BlindsUp();
     } else if (blindsState == DOWN) {
@@ -277,47 +278,36 @@ void BlindsHandler(int brightness) {
 }
 
 
-void BlindsUp(){
+void BlindsUp() {
 
-  static unsigned long start = 0;
-
-  if(blindsState != UP){
+  if (blindsState != UP) {
     blindsState = UP;
-    start = millis();
     digitalWrite(RED, HIGH);
-  }
-
-  if(millis() - start >= 5000UL){
-    digitalWrite(RED, LOW);
   }
 }
 
 
-void BlindsDown(){
+void BlindsDown() {
 
-  static unsigned long start = 0;
   static bool ledOn = false;
   static unsigned long change = 0;
-  const unsigned long ONTIME = 50;
-  const unsigned long OFFTIME = 250;
+  const unsigned long ONTIME = 50UL;
+  const unsigned long OFFTIME = 250UL;
 
-  if(blindsState != DOWN){
+  if (blindsState != DOWN) {
     blindsState = DOWN;
-    start = millis();
+    ledOn = false;
+    digitalWrite(RED, LOW);
     change = millis();
   }
 
-  if(millis() - start <= 5000UL){
-
-    if(ledOn == true && millis() - change >= ONTIME){
-      ledOn = false;
-      digitalWrite(RED, LOW);
-      change = millis();
-    } else if(ledOn == false && millis() - change >= OFFTIME){
-      ledOn = true;
-      digitalWrite(RED, HIGH);
-      change = millis();
-    }
-
+  if (ledOn && (millis() - change >= ONTIME)) {
+    ledOn = false;
+    digitalWrite(RED, LOW);
+    change = millis();
+  } else if (!ledOn && (millis() - change >= OFFTIME)) {
+    ledOn = true;
+    digitalWrite(RED, HIGH);
+    change = millis();
   }
 }
