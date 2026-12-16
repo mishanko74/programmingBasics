@@ -13,6 +13,7 @@
 #define DHTPIN 12
 
 const int LDR = A2;
+const int KNOB = A0;
 
 enum LEDs { RED = 4, GREEN = 5, BLUE = 6, YELLOW = 7 };
 
@@ -88,7 +89,7 @@ void loop() {
   // ...
   int brightnessKnob = ReadBrightnessKnob();
   // ...
-  SetDisplayBrightness (brightnessKnob); //! Only call then brightness changes!
+  SetDisplayBrightness (brightnessKnob); //! Only call when brightness changes!
   // ...
 }
 
@@ -147,17 +148,21 @@ float ReadBrightnessSensor() {
 /// @brief Get the knob angle.
 /// @return The angle between 0..1023
 int ReadBrightnessKnob() {
-  int brightnessLevel = analogRead(-1); //! Check this!
+  const int brightnessTable[] = {0,1,1,2,2,3,5,7};
+  int brightnessLevel = analogRead(KNOB); //! Check this!
   int displayBrightness = map(brightnessLevel, 0, 1023, 0, 7);
+  Serial.print(brightnessLevel);
+  Serial.print(", ");
+  Serial.println(brightnessTable[displayBrightness]);
   //! Google what map() does at www.arduino.cc.
-return displayBrightness;
+return brightnessTable[displayBrightness];
 }
 
 /// @brief Set the brightness of the display using the specified brightness
 /// level.
 /// @param brightnessLevel The brightness level 0..7.
 void SetDisplayBrightness(int brightnessLevel) {
-  //...
+  display.brightness(brightnessLevel);
 }
 
 void UpdateDisplay() {
