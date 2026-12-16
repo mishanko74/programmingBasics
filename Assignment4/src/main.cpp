@@ -72,8 +72,7 @@ void setup() {
   display.clear();
 
   // Initial brightness setting
-  int brightnessKnob = ReadBrightnessKnob();
-  SetDisplayBrightness(brightnessKnob);
+  display.brightness(ReadBrightnessKnob());
 
   pinMode(button.PIN_NUMBER, INPUT_PULLUP);
   pinMode(RED, OUTPUT);
@@ -148,21 +147,33 @@ float ReadBrightnessSensor() {
 /// @brief Get the knob angle.
 /// @return The angle between 0..1023
 int ReadBrightnessKnob() {
-  const int brightnessTable[] = {0,1,1,2,2,3,5,7};
-  int brightnessLevel = analogRead(KNOB); //! Check this!
-  int displayBrightness = map(brightnessLevel, 0, 1023, 0, 7);
-  Serial.print(brightnessLevel);
-  Serial.print(", ");
-  Serial.println(brightnessTable[displayBrightness]);
-  //! Google what map() does at www.arduino.cc.
-return brightnessTable[displayBrightness];
+
+  const int interval = 8;
+
+  static int lastRead = -20;
+  const int brightnessTable[] = {0, 1, 1, 2, 2, 3, 5, 7};
+  static int index = 0;
+  
+  int currentRead = analogRead(KNOB);
+  if(abs(currentRead - lastRead) >= interval){
+    lastRead = currentRead;
+    index = constrain (map (currentRead, 0, 1023, 0, sizeof(brightnessTable) / sizeof(brightnessTable[0])), 0, sizeof(brightnessTable) / sizeof(brightnessTable[0]) - 1);
+  }
+
+  int brightness = brightnessTable[index];
+return brightness;
 }
 
 /// @brief Set the brightness of the display using the specified brightness
 /// level.
 /// @param brightnessLevel The brightness level 0..7.
 void SetDisplayBrightness(int brightnessLevel) {
-  display.brightness(brightnessLevel);
+  static int prevBrigtnesslevel = brightnessLevel;
+  if(brightnessLevel != prevBrigtnesslevel){
+    display.brightness(brightnessLevel);
+    prevBrigtnesslevel = brightnessLevel;
+    Serial.println(brightnessLevel);
+  }
 }
 
 void UpdateDisplay() {
