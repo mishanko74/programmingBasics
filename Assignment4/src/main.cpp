@@ -27,6 +27,10 @@ struct Button {
     bool lastState;
     ButtonStates state;
     unsigned long lastTime;
+
+    void updateState() {
+      
+    }
 };
 
 
@@ -125,19 +129,22 @@ float ReadBrightnessSensor() {
   static int measurements[MEASUREMENTS] = {0};
   static size_t size = 0;
   static size_t index = 0;
+  static int sum = 0;
 
   if (size < MEASUREMENTS) {
     size++;
   }
 
   int sample = analogRead(LDR);
+
+  // store new sample at index, overwriting the old sample that was there
+  sum += sample - measurements[index];
   measurements[index] = sample;
   index = (index + 1) % size;
 
-  int sum = 0;
-  for (size_t i = 0; i < size; i++) {
-    sum += measurements[i];
-  }
+  // for (size_t i = 0; i < size; i++) {
+  //   sum += measurements[i];
+  // }
 
   return float(sum) / size;
 }
