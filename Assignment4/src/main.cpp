@@ -252,8 +252,8 @@ void ShowBrightness(){
 
 void BlindsHandler(int brightness) {
 
-  const int lowThreshold = 100;
-  const int highThreshold = 850;
+  const int lowThreshold = 300;
+  const int highThreshold = 900;
   static unsigned long blindsTimer = 0;
 
   if (millis() < blindsTimer) {
